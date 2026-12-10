@@ -1,6 +1,6 @@
 # Haven House — Hotel Booking Website
 
-A responsive hotel discovery and room-booking frontend built with React and Vite.
+Responsive React + Vite hotel booking frontend.
 
 ## Run locally
 ```bash
@@ -8,10 +8,24 @@ npm install
 npm run dev
 ```
 
-## Deploy
-Import `qozytech/hotel-booking-website` into Vercel. Framework preset: Vite. Build command: `npm run build`; output directory: `dist`.
+## Connect the shared booking database
+1. Create a **new Supabase project for this hotel** (do not reuse another app's project).
+2. Open Supabase → SQL Editor and run the complete `supabase/schema.sql` file.
+3. In Supabase → Project Settings → API, copy the Project URL and the publishable/anon key.
+4. Add these Vercel environment variables to the `hotel-booking-website` project:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+5. Redeploy the project.
 
-## Important: demo booking mode
-The current version is a visual and interaction prototype. Room availability and reservation requests are stored in the visitor's browser only (localStorage), so they are **not shared across devices** and do not prevent two different visitors from booking the same room. Do not accept real reservations until a shared database, server-side availability checks, owner/admin access, and confirmation workflow have been connected.
+The SQL creates rooms, guest booking requests, admin access control, and a database constraint that rejects overlapping active reservations for the same room. Never put a Supabase service-role key in a frontend environment variable.
 
-The sample hotel name, room inventory, photos, and NGN prices are placeholders. Replace them with the hotel's real details before launch. No payment provider is configured.
+## Admin setup
+After creating the first hotel-owner account in Supabase Authentication, add that user's UUID to `public.hotel_admins` using the SQL Editor:
+```sql
+insert into public.hotel_admins (user_id)
+values ('PASTE_AUTH_USER_UUID_HERE');
+```
+Only users listed in `hotel_admins` can manage room inventory and view/manage guest bookings.
+
+## Current status and important limitation
+The existing public page still uses local demo booking storage until Supabase credentials are configured and the frontend booking/admin screens are wired to this backend. Do not accept real reservations until that final connection is complete and tested. The hotel name, contact details, location, room inventory, prices, and photos are placeholders. No payment provider is configured.
