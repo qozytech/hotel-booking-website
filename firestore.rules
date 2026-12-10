@@ -10,57 +10,9 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
-    function validBooking(bookingId) {
-      return lockId == request.resource.data.roomId + '_' + request.resource.data.date &&\n      request.resource.data.keys().hasOnly([
-        'guestName', 'guestPhone', 'roomId', 'roomName', 'roomPrice',
-        'checkIn', 'checkOut', 'guests', 'nights', 'total',
-        'status', 'createdAt', 'holdExpiresAt'
-      ]) &&
-      request.resource.data.guestName is string &&
-      request.resource.data.guestName.size() >= 2 &&
-      request.resource.data.guestName.size() <= 100 &&
-      request.resource.data.guestPhone is string &&
-      request.resource.data.guestPhone.size() >= 7 &&
-      request.resource.data.guestPhone.size() <= 20 &&
-      request.resource.data.roomId in ['1', '2', '3'] &&
-      request.resource.data.roomName is string &&
-      request.resource.data.roomPrice is number &&
-      request.resource.data.roomPrice > 0 &&
-      request.resource.data.checkIn is string &&
-      request.resource.data.checkOut is string &&
-      request.resource.data.checkIn.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
-      request.resource.data.checkOut.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
-      request.resource.data.checkOut > request.resource.data.checkIn &&
-      request.resource.data.guests is int &&
-      request.resource.data.guests >= 1 &&
-      ((request.resource.data.roomId == '1' && request.resource.data.roomName == 'Deluxe Garden Room' && request.resource.data.roomPrice == 85000 && request.resource.data.guests <= 2) ||\n       (request.resource.data.roomId == '2' && request.resource.data.roomName == 'Executive Suite' && request.resource.data.roomPrice == 145000 && request.resource.data.guests <= 2) ||\n       (request.resource.data.roomId == '3' && request.resource.data.roomName == 'Family Residence' && request.resource.data.roomPrice == 180000 && request.resource.data.guests <= 4)) &&
-      request.resource.data.nights is int &&
-      request.resource.data.nights >= 1 &&
-      request.resource.data.nights <= 30 &&
-      request.resource.data.total == request.resource.data.roomPrice * request.resource.data.nights &&
-      request.resource.data.status == 'pending' &&
-      request.resource.data.createdAt == request.time &&
-      request.resource.data.holdExpiresAt is timestamp &&
-      request.resource.data.holdExpiresAt > request.time &&
-      request.resource.data.holdExpiresAt <= request.time + duration.value(30, 'm') &&\n      getAfter(/databases/$(database)/documents/roomLocks/$(request.resource.data.roomId + '_' + request.resource.data.checkIn)).data.bookingId == bookingId;
-    }
-
-    function validLock(lockId) {
-      let booking = getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data;
-      return request.resource.data.keys().hasOnly([
-        'bookingId', 'roomId', 'date', 'status', 'expiresAt'
-      ]) &&
-      request.resource.data.roomId == booking.roomId &&
-      request.resource.data.date is string &&
-      request.resource.data.date >= booking.checkIn &&
-      request.resource.data.date < booking.checkOut &&
-      request.resource.data.status == 'pending' &&
-      request.resource.data.expiresAt == booking.holdExpiresAt;
-    }
-
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
-      // Replace the email below with the hotel's verified owner/admin email before publishing rules.
+      // Replace with the hotel's actual verified owner email before publishing these rules.
       allow create: if signedIn() &&
         request.auth.uid == uid &&
         request.auth.token.email_verified == true &&
@@ -71,22 +23,16 @@ service cloud.firestore {
     }
 
     match /bookings/{bookingId} {
-      allow create: if validBooking(bookingId);
-      allow get, list: if isAdmin();
-      allow update, delete: if isAdmin();
+      // Booking creation and status changes use trusted Cloud Functions.
+      allow read: if isAdmin();
+      allow write: if false;
     }
 
     match /roomLocks/{lockId} {
-      // Public availability lookup reads only room/date lock documents, never guest records.
+      // Visitors may inspect only availability locks, not guest booking records.
       allow get: if true;
       allow list: if false;
-      allow create: if validLock(lockId);
-      allow update: if
-        (resource.data.expiresAt is timestamp &&
-         resource.data.expiresAt <= request.time &&
-         validLock(lockId)) ||
-        isAdmin();
-      allow delete: if isAdmin();
+      allow write: if false;
     }
 
     match /{document=**} {
