@@ -1,31 +1,20 @@
 # Haven House — Hotel Booking Website
 
-Responsive React + Vite hotel booking frontend.
+Responsive React + Vite hotel booking frontend. Firebase is the selected backend.
 
-## Run locally
-```bash
-npm install
-npm run dev
-```
+## Firebase setup
+1. Create a **new Firebase project for this hotel** at https://console.firebase.google.com/ . Do not reuse the Chattora project.
+2. Add a Web App in Project settings and copy its Firebase config.
+3. Enable **Authentication** (Email/Password) and create a Firestore database.
+4. Add the six `VITE_FIREBASE_*` values from `.env.example` to the Vercel project environment variables.
+5. Redeploy after adding the variables.
 
-## Connect the shared booking database
-1. Create a **new Supabase project for this hotel** (do not reuse another app's project).
-2. Open Supabase → SQL Editor and run the complete `supabase/schema.sql` file.
-3. In Supabase → Project Settings → API, copy the Project URL and the publishable/anon key.
-4. Add these Vercel environment variables to the `hotel-booking-website` project:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-5. Redeploy the project.
+Firebase initialization is in `src/lib/firebase.js`. Never put Firebase Admin SDK service-account credentials in frontend environment variables.
 
-The SQL creates rooms, guest booking requests, admin access control, and a database constraint that rejects overlapping active reservations for the same room. Never put a Supabase service-role key in a frontend environment variable.
+## Booking safety
+Do not accept real reservations yet. The current public booking interface remains a prototype; it still needs Firestore booking integration, server-enforced date-overlap checks (Cloud Functions or another trusted server), admin-only booking access, and end-to-end tests. Do not expose guest booking records publicly through Firestore rules.
 
-## Admin setup
-After creating the first hotel-owner account in Supabase Authentication, add that user's UUID to `public.hotel_admins` using the SQL Editor:
-```sql
-insert into public.hotel_admins (user_id)
-values ('PASTE_AUTH_USER_UUID_HERE');
-```
-Only users listed in `hotel_admins` can manage room inventory and view/manage guest bookings.
+## Owner setup
+Once the Firebase project exists, the hotel owner can create an admin sign-in. Admin permissions must be enforced with trusted server-side claims or rules, not by hiding admin buttons in the browser.
 
-## Current status and important limitation
-The existing public page still uses local demo booking storage until Supabase credentials are configured and the frontend booking/admin screens are wired to this backend. Do not accept real reservations until that final connection is complete and tested. The hotel name, contact details, location, room inventory, prices, and photos are placeholders. No payment provider is configured.
+The hotel name, contact details, location, room inventory, prices, and photos are placeholders. No payment provider is configured.
