@@ -5,7 +5,7 @@ React + Vite hotel website connected to Firebase project `haven-house-hotel`.
 ## Live booking system
 
 - Guests submit reservation requests on the public website.
-- The `createBooking` Firebase Cloud Function validates the stay, checks the requested room/date locks in a server-side Firestore transaction, then saves the booking and creates its 30-minute temporary holds together.
+- The `createBooking` Node.js 22 Firebase Cloud Function validates the stay, checks the requested room/date locks in a server-side Firestore transaction, then saves the booking and creates its 30-minute temporary holds together.
 - Simultaneous requests for an already-held room/date are rejected by the server, preventing overlapping reservations.
 - The public website reads only room/date availability lock documents. It cannot read guest booking records.
 - Staff sign in at `/admin`. The dashboard receives new bookings through a real-time Firestore listener and can confirm, mark paid, or cancel reservations.
