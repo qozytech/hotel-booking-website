@@ -23,9 +23,12 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Build website
+        env:
+          VITE_HOTEL_ADMIN_EMAIL: ${{ vars.VITE_HOTEL_ADMIN_EMAIL }}
+          VITE_HOTEL_WHATSAPP_NUMBER: ${{ vars.VITE_HOTEL_WHATSAPP_NUMBER }}
         run: npm run build
 
       - name: Authenticate to Google Cloud
