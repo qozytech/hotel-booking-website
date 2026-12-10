@@ -18,7 +18,7 @@ function fail(code, message) {
   throw new HttpsError(code, message);
 }
 
-function parseStay(checkIn, checkOut) {
+function parseStay(checkIn, checkOut, requireFuture = true) {
   if (typeof checkIn !== 'string' || typeof checkOut !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(checkIn) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(checkOut)) {
@@ -36,7 +36,7 @@ function parseStay(checkIn, checkOut) {
   const todayInLagos = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Africa/Lagos', year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(new Date());
-  if (checkIn < todayInLagos) fail('invalid-argument', 'Check-in cannot be in the past.');
+  if (requireFuture && checkIn < todayInLagos) fail('invalid-argument', 'Check-in cannot be in the past.');
   const dates = [];
   for (let index = 0; index < nights; index += 1) {
     dates.push(new Date(start + index * 86400000).toISOString().slice(0, 10));
@@ -142,12 +142,12 @@ exports.updateBookingStatus = onCall({ region: REGION, maxInstances: 10 }, async
       fail('failed-precondition', 'Confirm the reservation before marking it as paid.');
     }
 
-    const { dates } = parseStay(booking.checkIn, booking.checkOut);
+    const { dates } = parseStay(booking.checkIn, booking.checkOut, false);
     const lockRefs = dates.map(date => db.collection('roomLocks').doc(lockId(booking.roomId, date)));
     const lockSnapshots = await Promise.all(lockRefs.map(ref => transaction.get(ref)));
 
     if (nextStatus === 'confirmed' || nextStatus === 'paid') {
-      const missingLock = lockSnapshots.some(snapshot => !snapshot.exists || snapshot.data().bookingId !== bookingId);
+      const missingLock = lockSnapshots.some(snapshot => !snapshot.exists || snapshot.data().bookingId !== bookingId || !activeLock(snapshot.data(), Date.now()));
       if (missingLock) fail('failed-precondition', 'This temporary hold has expired or the dates have been released. Ask the guest to submit a new request.');
     }
 
