@@ -6,6 +6,7 @@ import { auth, db } from './lib/firebase';
 import { changeBookingStatus, subscribeToBookings } from './lib/bookings';
 
 const OWNER_EMAIL = (import.meta.env.VITE_HOTEL_ADMIN_EMAIL || 'OWNER_EMAIL_REPLACE_BEFORE_DEPLOY').trim().toLowerCase();
+const OWNER_EMAIL_READY = Boolean(OWNER_EMAIL) && OWNER_EMAIL !== 'OWNER_EMAIL_REPLACE_BEFORE_DEPLOY';
 const money = value => '₦' + Number(value || 0).toLocaleString('en-NG');
 const dateText = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
@@ -43,6 +44,7 @@ export default function AdminApp() {
   const [newIds, setNewIds] = useState([]);
   const [filter, setFilter] = useState('all');
   const firstSnapshot = useRef(true);
+  const knownBookingIds = useRef(new Set());
 
   useEffect(() => {
     return onAuthStateChanged(auth, async currentUser => {
@@ -53,7 +55,7 @@ export default function AdminApp() {
       try {
         await currentUser.reload();
         const freshUser = auth.currentUser;
-        if (!freshUser?.emailVerified || !OWNER_EMAIL || freshUser.email?.toLowerCase() !== OWNER_EMAIL) return;
+        if (!freshUser?.emailVerified || !OWNER_EMAIL_READY || freshUser.email?.toLowerCase() !== OWNER_EMAIL) return;
         const adminRef = doc(db, 'admins', freshUser.uid);
         const adminSnap = await getDoc(adminRef);
         if (!adminSnap.exists()) {
@@ -76,10 +78,14 @@ export default function AdminApp() {
   useEffect(() => {
     if (!isAdmin) return undefined;
     firstSnapshot.current = true;
+    knownBookingIds.current = new Set();
     return subscribeToBookings(rows => {
-      if (!firstSnapshot.current) {
-        const known = new Set(bookings.map(row => row.id));
-        const added = rows.filter(row => !known.has(row.id));
+      if (firstSnapshot.current) {
+        knownBookingIds.current = new Set(rows.map(row => row.id));
+        firstSnapshot.current = false;
+      } else {
+        const added = rows.filter(row => !knownBookingIds.current.has(row.id));
+        rows.forEach(row => knownBookingIds.current.add(row.id));
         if (added.length) {
           setNewIds(current => [...new Set([...current, ...added.map(row => row.id)])]);
           playAlert();
@@ -88,7 +94,6 @@ export default function AdminApp() {
           }
         }
       }
-      firstSnapshot.current = false;
       setBookings(rows);
     }, err => setError(err.message || 'Could not load bookings.'));
   }, [isAdmin]);
@@ -99,7 +104,7 @@ export default function AdminApp() {
     setError('');
     setMessage('');
     try {
-      if (!OWNER_EMAIL) throw new Error('The owner email has not been configured yet. Add VITE_HOTEL_ADMIN_EMAIL to the deployment settings and use the same email in firestore.rules.');
+      if (!OWNER_EMAIL_READY) throw new Error('The owner email has not been configured yet. Set VITE_HOTEL_ADMIN_EMAIL and the same email in firestore.rules.');
       if (email.trim().toLowerCase() !== OWNER_EMAIL) throw new Error('This email is not the authorized Haven House Hotel administrator email.');
       if (mode === 'signup') {
         const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
@@ -167,15 +172,16 @@ export default function AdminApp() {
           <p className="admin-kicker">PRIVATE HOTEL MANAGEMENT</p>
           <h1>{user ? 'Verify administrator access' : 'Welcome back'}</h1>
           <p className="admin-muted">Sign in with the hotel owner’s verified email address to view and manage reservations.</p>
-          {!OWNER_EMAIL && <div className="admin-warning"><CircleAlert size={17}/> Set the authorized owner email before enabling administrator access. It must match the email allowlist in Firestore Security Rules.</div>}
+          {!OWNER_EMAIL_READY && <div className="admin-warning"><CircleAlert size={17}/> Set the authorized owner email before enabling administrator access. It must match the email allowlist in Firestore Security Rules.</div>}
           {user && !user.emailVerified && <div className="admin-warning"><CircleAlert size={17}/> Verify {user.email} using the link sent to your inbox, then sign in again.</div>}
           <form onSubmit={submitAuth}>
             {mode === 'signup' && <label>Administrator name<input value={displayName} onChange={e=>setDisplayName(e.target.value)} required placeholder="Your name"/></label>}
             <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required placeholder="owner@example.com"/></label>
             <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete={mode==='signup'?'new-password':'current-password'} minLength={6} required placeholder="At least 6 characters"/></label>
-            <button className="admin-primary" disabled={busy || !OWNER_EMAIL}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create administrator account' : 'Sign in securely'}</button>
+            <button className="admin-primary" disabled={busy || !OWNER_EMAIL_READY}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create administrator account' : 'Sign in securely'}</button>
           </form>
           <button className="admin-switch" onClick={()=>{setMode(mode==='signup'?'signin':'signup');setError('');setMessage('');}}>{mode==='signup'?'Already registered? Sign in':'First time? Create the owner account'}</button>
+          {user && <button className="admin-switch" onClick={logout}>Sign out of this account</button>}
           {message && <p className="admin-message">{message}</p>}
           {error && <p className="admin-error">{error}</p>}
           <p className="admin-security"><ShieldCheck size={14}/> Guest booking information is restricted to authorized administrators.</p>
@@ -209,7 +215,7 @@ export default function AdminApp() {
         return <article className="admin-booking" key={booking.id}>
           <div className="admin-booking-main"><div className="admin-booking-title"><h3>{booking.guestName || 'Guest'}</h3>{newIds.includes(booking.id) && <span className="admin-new">NEW</span>}<span className={'admin-status '+status}>{status}</span></div><p>{booking.roomName} · {booking.guests} guest{booking.guests===1?'':'s'}</p><div className="admin-booking-meta"><span>{dateText(booking.checkIn)} → {dateText(booking.checkOut)}</span><span>{booking.nights} night{booking.nights===1?'':'s'}</span><span>{booking.guestPhone}</span></div></div>
           <div className="admin-booking-total"><span>ESTIMATED TOTAL</span><strong>{money(booking.total)}</strong><small>Ref: {booking.id.slice(0,9).toUpperCase()}</small></div>
-          <div className="admin-booking-actions">{booking.guestPhone && <a href={'https://wa.me/'+booking.guestPhone.replace(/\D/g,'')+'?text='+encodeURIComponent('Hello '+booking.guestName+', regarding your Haven House Hotel booking '+booking.id+'.')} target="_blank" rel="noreferrer">WhatsApp guest</a>}{booking.status !== 'cancelled' && booking.status !== 'paid' && <><button disabled={busy} onClick={()=>updateStatus(booking,'confirmed')}>Confirm</button><button disabled={busy} onClick={()=>updateStatus(booking,'paid')}>Mark paid</button><button className="admin-cancel" disabled={busy} onClick={()=>updateStatus(booking,'cancelled')}>Cancel</button></>}</div>
+          <div className="admin-booking-actions">{booking.guestPhone && <a href={'https://wa.me/'+booking.guestPhone.replace(/\D/g,'')+'?text='+encodeURIComponent('Hello '+booking.guestName+', regarding your Haven House Hotel booking '+booking.id+'.')} target="_blank" rel="noreferrer">WhatsApp guest</a>}{booking.status !== 'cancelled' && booking.status !== 'paid' && <>{booking.status === 'pending' && !expired && <button disabled={busy} onClick={()=>updateStatus(booking,'confirmed')}>Confirm</button>}{booking.status === 'confirmed' && <button disabled={busy} onClick={()=>updateStatus(booking,'paid')}>Mark paid</button>}<button className="admin-cancel" disabled={busy} onClick={()=>updateStatus(booking,'cancelled')}>Cancel</button></>}</div>
         </article>;
       })}</div>}
       <p className="admin-footnote"><RefreshCw size={13}/> This dashboard listens to Firestore in real time. A pending hold expires after 30 minutes unless the team confirms it. Confirmed and paid stays keep their dates reserved until cancelled.</p>
