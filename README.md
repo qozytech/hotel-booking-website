@@ -1,34 +1,33 @@
 # Haven House Hotel
 
-A React + Vite hotel website connected to Firebase project **haven-house-hotel**.
+React + Vite hotel website connected to Firebase project `haven-house-hotel`.
 
-## Real reservation flow
+## Live booking system
 
-- Guests submit their details and reservation dates on the website.
-- Firestore stores the booking request, with a 30-minute temporary hold.
-- A Firestore transaction creates one lock per room-night. Concurrent requests for the same room and dates conflict instead of double-booking.
-- Availability is read from the shared Firestore lock documents, not browser storage.
-- Staff open `/admin`, sign in with the hotel's verified owner email, and see booking changes live.
-- Staff can confirm, mark paid, or cancel a reservation. Cancelling releases its room-night locks. Confirmed and paid reservations remain locked.
-- Guest records are readable only by an administrator. Public visitors can read availability lock documents only.
+- Guests submit reservation requests on the public website.
+- The `createBooking` Firebase Cloud Function validates the stay, checks the requested room/date locks in a server-side Firestore transaction, then saves the booking and creates its 30-minute temporary holds together.
+- Simultaneous requests for an already-held room/date are rejected by the server, preventing overlapping reservations.
+- The public website reads only room/date availability lock documents. It cannot read guest booking records.
+- Staff sign in at `/admin`. The dashboard receives new bookings through a real-time Firestore listener and can confirm, mark paid, or cancel reservations.
+- `updateBookingStatus` checks the signed-in user against the administrator collection before changing a reservation. Confirmed and paid room dates stay locked; cancellation releases the matching locks.
+- Pending holds expire after 30 minutes. If a hold expires or is replaced, the old booking cannot later be confirmed.
 
-## Required Firebase project setup
+## Firebase setup still required
 
 1. Firebase project: `haven-house-hotel`.
 2. In **Authentication → Sign-in method**, enable Email/Password.
 3. Create the default **Cloud Firestore** database.
-4. Replace `OWNER_EMAIL_REPLACE_BEFORE_DEPLOY` in `firestore.rules` and `src/Admin.jsx` with the hotel's real owner email address. Use the same email in the GitHub build variable `VITE_HOTEL_ADMIN_EMAIL`.
-5. In Firebase Console → Firestore → Rules, publish `firestore.rules` (or deploy it using the included Firebase workflow).
-6. Create the GitHub Actions repository secret `FIREBASE_SERVICE_ACCOUNT_HAVEN_HOUSE_HOTEL`. The Firebase CLI command `firebase init hosting:github` can configure the deploy service account and repository secret.
-7. Set the GitHub Actions variable `VITE_HOTEL_ADMIN_EMAIL` to that same owner email. Add `VITE_HOTEL_WHATSAPP_NUMBER` as a variable only if the hotel wants guests to continue the saved booking conversation in WhatsApp.
-8. Push to `main`. The included workflow builds the site and deploys Hosting plus Firestore rules.
+4. Replace `OWNER_EMAIL_REPLACE_BEFORE_DEPLOY` in `firestore.rules` with the hotel's actual owner email. That email must be verified in Firebase Authentication.
+5. Set the GitHub Actions variable `VITE_HOTEL_ADMIN_EMAIL` to the exact same email. Also set `VITE_HOTEL_WHATSAPP_NUMBER` if guests should be able to continue the saved request with the hotel on WhatsApp.
+6. Publish the Firestore rules from `firestore.rules` (the included workflow can deploy them).
+7. Upgrade the Firebase project to the **Blaze** plan to deploy Cloud Functions. Functions cannot be deployed on the Spark plan. Set a billing budget alert before enabling billing.
+8. Add the GitHub Actions secret `FIREBASE_SERVICE_ACCOUNT_HAVEN_HOUSE_HOTEL`. Firebase's `firebase init hosting:github` flow can create the deployment service account and add its key as a repository secret. Ensure that service account has permission to deploy Hosting, Firestore rules and Cloud Functions.
+9. Push to `main`. The workflow builds the app and deploys Hosting, Firestore rules and Functions.
 
-The first administrator must create an account at `/admin`, verify the email address, and sign in. The Firestore rules allow only the one verified owner email to create its own administrator record. Do not change this to a public sign-up rule.
+The first administrator must create an account at `/admin`, verify the email address, and sign in. The Firestore rules allow only the one verified owner email to create its own administrator record. Do not change this to public administrator sign-up.
 
-## Important
+## Before accepting real guests
 
-- Current room names, rates, photos, capacity, and contact details are starter information. Replace them with the hotel's actual inventory and contact details before accepting customer bookings.
-- The booking flow stores reservation requests and manages room holds; it does **not** collect card payments. The hotel must independently verify payment before marking a reservation paid.
-- Pending holds expire after 30 minutes. A guest may make a new request after an expired hold is overwritten by a new booking.
-- Firestore rules are security-critical. Do not publish permissive rules that allow public reads of the `bookings` collection.
-- Enable Firebase App Check and configure a suitable provider before public advertising to reduce automated abuse.
+The room list, room types, maximum guests, rates, hotel photographs, address, and contacts in the frontend and Cloud Function are starter details. Replace them with Haven House Hotel's real inventory and prices in both places before opening bookings publicly. The system records bookings and lets staff manage them; it does not collect card payments. Staff must verify payment separately before marking an item paid.
+
+Enable Firebase App Check with an appropriate web provider before promoting the public booking page to help reduce automated abuse. Never publish permissive Firestore rules that expose the `bookings` collection.
