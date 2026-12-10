@@ -2,19 +2,21 @@ import { initializeApp, getApps } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
+// Firebase web configuration for the Haven House Hotel project.
+// These web-app identifiers are intended for client-side use; protect data
+// with Firebase Security Rules and restrict the API key in Google Cloud.
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: "AIzaSyDRbzvTChz8DnH6rk42PsmDbZzTaaU21EY",
+  authDomain: "haven-house-hotel.firebaseapp.com",
+  projectId: "haven-house-hotel",
+  storageBucket: "haven-house-hotel.firebasestorage.app",
+  messagingSenderId: "649783670134",
+  appId: "1:649783670134:web:b5bbf36ebf652e528a3657",
+  measurementId: "G-LK3LQCV5F5",
 };
 
-export const firebaseConfigured = Object.values(firebaseConfig).every(Boolean);
-const app = firebaseConfigured
-  ? (getApps().length ? getApps()[0] : initializeApp(firebaseConfig))
-  : null;
+export const firebaseConfigured = true;
+const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 
-export const auth = app ? getAuth(app) : null;
-export const db = app ? getFirestore(app) : null;
+export const auth = getAuth(app);
+export const db = getFirestore(app);
