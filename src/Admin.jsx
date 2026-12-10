@@ -5,7 +5,7 @@ import { ArrowLeft, Bell, CheckCircle2, CircleAlert, LogOut, RefreshCw, ShieldCh
 import { auth, db } from './lib/firebase';
 import { changeBookingStatus, subscribeToBookings } from './lib/bookings';
 
-const OWNER_EMAIL = (import.meta.env.VITE_HOTEL_ADMIN_EMAIL || '').trim().toLowerCase();
+const OWNER_EMAIL = (import.meta.env.VITE_HOTEL_ADMIN_EMAIL || 'OWNER_EMAIL_REPLACE_BEFORE_DEPLOY').trim().toLowerCase();
 const money = value => '₦' + Number(value || 0).toLocaleString('en-NG');
 const dateText = value => value ? new Date(value + 'T12:00:00').toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
