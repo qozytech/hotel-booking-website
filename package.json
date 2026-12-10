@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "deploy:firebase": "firebase deploy --only hosting,firestore:rules,functions --project haven-house-hotel"
   },
   "dependencies": {
     "firebase": "^12.6.0",
