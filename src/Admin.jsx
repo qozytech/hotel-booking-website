@@ -45,6 +45,12 @@ export default function AdminApp() {
   const [filter, setFilter] = useState('all');
   const firstSnapshot = useRef(true);
   const knownBookingIds = useRef(new Set());
+  const [, setClock] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     return onAuthStateChanged(auth, async currentUser => {
